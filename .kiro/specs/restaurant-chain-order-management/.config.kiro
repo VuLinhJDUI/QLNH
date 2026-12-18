@@ -1,0 +1,24 @@
+# Requirements Document - Hệ thống Quản lý Đơn hàng Chuỗi Nhà hàng (DT14)
+
+## 1. Bối cảnh & Hồ sơ khảo sát
+- **Chủ đầu tư:** Quản lý vận hành chuỗi (8 chi nhánh nhà hàng).
+- **Kênh bán hàng:** Phục vụ tại chỗ (Dine-in), mang về (Takeaway) và qua ứng dụng giao đồ ăn (GrabFood, ShopeeFood).
+- **Bài toán nghiệp vụ cần giải quyết:**
+  - Phân luồng món tự động về đúng khu bếp (Bếp nóng, Bếp nướng, Bếp lạnh, Quầy pha chế) và ưu tiên chế biến theo thời điểm đặt hàng trong giờ cao điểm.
+  - Quản lý trạng thái món hết nguyên liệu đột xuất trong ca độc lập tại từng chi nhánh, khóa món ngay trên POS và hỗ trợ đổi/hủy món.
+  - Xử lý tách hóa đơn (theo món hoặc chia đều) và gộp hóa đơn từ nhiều bàn.
+  - Truy vết được nhân viên trực ca nào đã order bàn nào và từng món gọi thêm nào.
+
+## 2. Danh sách 12 Use Cases & Tiêu chí chấp nhận
+- **UC01 - Quản lý thực đơn & Định tuyến bếp:** WHEN Quản lý vận hành chuỗi tạo/sửa món ăn, THE System SHALL lưu giá bán, khu vực bếp mặc định (`BEP_NONG`, `BEP_NUONG`, `BEP_LANH`, `QUAY_BAR`) và thời gian chế biến chuẩn (SLA).
+- **UC02 - Quản lý 8 chi nhánh & Sơ đồ bàn:** WHEN Quản lý chi nhánh cấu hình bàn ăn, THE System SHALL quản lý trạng thái bàn (`TRONG`, `DANG_PHUC_VU`, `DA_GOP`) theo từng chi nhánh.
+- **UC03 - Xem báo cáo vận hành chuỗi:** WHEN Quản lý chuỗi hoặc Quản lý chi nhánh mở báo cáo, THE System SHALL thống kê doanh thu, số lượng đơn và cảnh báo quá tải khu bếp theo từng cơ sở.
+- **UC04 - Cập nhật trạng thái hết nguyên liệu trong ca:** WHEN Nhân viên bếp hoặc Quản lý chi nhánh báo hết món, THE System SHALL cập nhật trạng thái hết món tại riêng chi nhánh đó và khóa nút đặt món trên POS ngay lập tức.
+- **UC05 - Đặt món tại bàn (Dine-in):** WHEN Nhân viên phục vụ chọn nhân viên trực ca, chọn bàn và đặt món, THE System SHALL tạo đơn hàng gắn với `MaBan`, lưu `MaNhanVien` vào cả đơn hàng và từng chi tiết món đặt.
+- **UC06 - Tiếp nhận đơn mang về (Takeaway):** WHEN Thu ngân tạo đơn mang về, THE System SHALL sinh số thứ tự chờ lấy đồ và để trống `MaBan`.
+- **UC07 - Tiếp nhận & Đồng bộ đơn từ App giao hàng:** WHEN có đơn từ App giao hàng gửi về (hoặc bấm nút giả lập nhận đơn App), THE System SHALL tự động tạo đơn `DELIVERY` kèm mã đơn đối tác về đúng chi nhánh.
+- **UC08 - Xử lý đổi/hủy món khi báo hết nguyên liệu:** WHEN món đã đặt bị bếp báo hết nguyên liệu trước khi nấu, THE System SHALL cho phép nhân viên đổi sang món khác hoặc hủy món và cập nhật lại tổng tiền.
+- **UC09 - Định tuyến món về khu bếp & Sắp xếp ưu tiên:** WHEN đơn hàng được gửi xuống bếp, THE System SHALL đẩy từng món về đúng màn hình KDS của khu bếp phụ trách, sắp xếp theo thời gian đặt (`ThoiGianDatDon` tăng dần), ưu tiên đơn App giao hàng và tô màu cảnh báo khi sắp chạm ngưỡng SLA.
+- **UC10 - Cập nhật tiến độ chế biến món:** WHEN Nhân viên bếp chuyển trạng thái món (`CHO_LAM` -> `DANG_NAU` -> `HOAN_THANH`), THE System SHALL đồng bộ trạng thái hiển thị lên màn hình POS.
+- **UC11 - Tách / Gộp hóa đơn theo bàn:** WHEN Thu ngân chọn nhiều bàn để gộp hoặc chọn một bàn để tách (theo món hoặc chia đều), THE System SHALL phân bổ các chi tiết đơn hàng vào các hóa đơn tương ứng.
+- **UC12 - Thanh toán & Xuất hóa đơn:** WHEN Thu ngân xác nhận thanh toán, THE System SHALL lưu hóa đơn, ghi nhận nhân viên thanh toán và chỉ chuyển bàn về trạng thái `TRONG` khi toàn bộ món của bàn đó đã được thanh toán xong.  

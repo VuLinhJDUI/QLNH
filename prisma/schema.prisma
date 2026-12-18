@@ -1,0 +1,214 @@
+// Prisma Schema for RCOMS - Restaurant Chain Order Management System
+// 10 models theo thiết kế hệ thống quản lý chuỗi 8 nhà hàng
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ===================== ENUMS =====================
+
+enum VaiTroNhanVien {
+  WAITER
+  CASHIER
+  KITCHEN_STAFF
+  RESTAURANT_MANAGER
+  CHAIN_MANAGER
+}
+
+enum TrangThaiBan {
+  TRONG
+  DANG_PHUC_VU
+  DA_GOP
+  BAO_TRI
+}
+
+enum LoaiBep {
+  BEP_NONG
+  BEP_NUONG
+  BEP_LANH
+  QUAY_BAR
+}
+
+enum LoaiDon {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum TrangThaiDon {
+  RECEIVED
+  PREPARING
+  READY
+  PAID
+  CANCELLED
+}
+
+enum TrangThaiChiTiet {
+  CHO_LAM
+  DANG_NAU
+  HOAN_THANH
+  HUY
+}
+
+enum HinhThucThanhToan {
+  TIEN_MAT
+  CHUYEN_KHOAN
+  THE
+  E_WALLET
+}
+
+// ===================== MODELS =====================
+
+/// Bảng 1: Chi nhánh — một trong 8 cơ sở thuộc chuỗi nhà hàng
+model CHI_NHANH {
+  MaChiNhanh   String @id @default(cuid())
+  TenChiNhanh  String
+  DiaChi       String
+
+  // Relations
+  nhanViens         NHAN_VIEN[]
+  banAns            BAN_AN[]
+  khuBeps           KHU_BEP[]
+  thucDonChiNhanhs  THUC_DON_CHI_NHANH[]
+  donHangs          DON_HANG[]
+  hoaDons           HOA_DON[]
+}
+
+/// Bảng 2: Nhân viên — không lưu tài khoản/mật khẩu, chọn trực tiếp trên POS
+model NHAN_VIEN {
+  MaNhanVien  String          @id @default(cuid())
+  MaChiNhanh  String?
+  HoTen       String
+  VaiTro      VaiTroNhanVien
+
+  // Relations
+  chiNhanh      CHI_NHANH?           @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  donHangs      DON_HANG[]
+  chiTietDonHangs CHI_TIET_DON_HANG[]
+  hoaDons       HOA_DON[]
+}
+
+/// Bảng 3: Bàn ăn — vị trí ngồi vật lý trong nhà hàng
+model BAN_AN {
+  MaBan       String       @id @default(cuid())
+  MaChiNhanh  String
+  SoBan       String
+  TrangThai   TrangThaiBan @default(TRONG)
+
+  // Relations
+  chiNhanh  CHI_NHANH  @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  donHangs  DON_HANG[]
+}
+
+/// Bảng 4: Khu bếp — khu chế biến trong mỗi chi nhánh
+model KHU_BEP {
+  MaKhuBep    String   @id @default(cuid())
+  MaChiNhanh  String
+  TenKhuBep   String
+  LoaiBep     LoaiBep
+
+  // Relations
+  chiNhanh      CHI_NHANH          @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  chiTietDonHangs CHI_TIET_DON_HANG[]
+}
+
+/// Bảng 5: Món ăn — sản phẩm trong thực đơn toàn chuỗi
+model MON_AN {
+  MaMon                 String  @id @default(cuid())
+  TenMon                String
+  GiaTien               Int
+  DanhMuc               String
+  KhuVucBep             LoaiBep
+  ThoiGianCheBienChuan  Int     // Thời gian chế biến chuẩn (phút)
+
+  // Relations
+  thucDonChiNhanhs  THUC_DON_CHI_NHANH[]
+  chiTietDonHangs   CHI_TIET_DON_HANG[]
+}
+
+/// Bảng 6: Thực đơn chi nhánh — trạng thái còn/hết món theo từng chi nhánh
+model THUC_DON_CHI_NHANH {
+  MaTDCN           String  @id @default(cuid())
+  MaChiNhanh       String
+  MaMon            String
+  TrangThaiConMon  Boolean @default(true)
+
+  // Relations
+  chiNhanh  CHI_NHANH  @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  monAn     MON_AN     @relation(fields: [MaMon], references: [MaMon])
+
+  @@unique([MaChiNhanh, MaMon])
+}
+
+/// Bảng 7: Đơn hàng — một đơn tạo tại bàn, mang về, hoặc giao hàng
+model DON_HANG {
+  MaDonHang      String       @id @default(cuid())
+  MaChiNhanh     String
+  MaBan          String?
+  MaNhanVien     String?
+  LoaiDon        LoaiDon      @default(DINE_IN)
+  MaDonDoiTac    String?
+  ThoiGianDatDon DateTime     @default(now())
+  TrangThaiDon   TrangThaiDon @default(RECEIVED)
+
+  // Relations
+  chiNhanh      CHI_NHANH          @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  banAn         BAN_AN?            @relation(fields: [MaBan], references: [MaBan])
+  nhanVien      NHAN_VIEN?         @relation(fields: [MaNhanVien], references: [MaNhanVien])
+  chiTietDonHangs CHI_TIET_DON_HANG[]
+}
+
+/// Bảng 8: Chi tiết đơn hàng — từng dòng món trong đơn, bao gồm định tuyến bếp
+model CHI_TIET_DON_HANG {
+  MaCTDH      String           @id @default(cuid())
+  MaDonHang   String
+  MaMon       String
+  MaKhuBep    String
+  MaNhanVien  String?
+  SoLuongMon  Int
+  DonGia      Int
+  GhiChu      String?
+  TrangThai   TrangThaiChiTiet @default(CHO_LAM)
+
+  // Relations
+  donHang   DON_HANG   @relation(fields: [MaDonHang], references: [MaDonHang])
+  monAn     MON_AN     @relation(fields: [MaMon], references: [MaMon])
+  khuBep    KHU_BEP    @relation(fields: [MaKhuBep], references: [MaKhuBep])
+  nhanVien  NHAN_VIEN? @relation(fields: [MaNhanVien], references: [MaNhanVien])
+  chiTietHoaDons CHI_TIET_HOA_DON[]
+}
+
+/// Bảng 9: Hóa đơn — thanh toán cho một phiên hoặc một phần phiên (tách/gộp)
+model HOA_DON {
+  MaHoaDon           String            @id @default(cuid())
+  MaChiNhanh         String
+  MaNhanVien         String
+  TongTien           Int
+  GiamGia            Int               @default(0)
+  ThanhTien          Int
+  HinhThucThanhToan  HinhThucThanhToan
+  ThoiGianThanhToan  DateTime          @default(now())
+
+  // Relations
+  chiNhanh      CHI_NHANH          @relation(fields: [MaChiNhanh], references: [MaChiNhanh])
+  nhanVien      NHAN_VIEN          @relation(fields: [MaNhanVien], references: [MaNhanVien])
+  chiTietHoaDons CHI_TIET_HOA_DON[]
+}
+
+/// Bảng 10: Chi tiết hóa đơn — ánh xạ CHI_TIET_DON_HANG vào HOA_DON, hỗ trợ tách/gộp
+model CHI_TIET_HOA_DON {
+  MaCTHD    String @id @default(cuid())
+  MaHoaDon  String
+  MaCTDH    String
+  SoLuongTT Int
+  SoTienTT  Int
+
+  // Relations
+  hoaDon      HOA_DON           @relation(fields: [MaHoaDon], references: [MaHoaDon])
+  chiTietDonHang CHI_TIET_DON_HANG @relation(fields: [MaCTDH], references: [MaCTDH])
+}
